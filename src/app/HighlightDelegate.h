@@ -20,6 +20,8 @@ public:
 
     /// Folders of the current search, used to show paths relative to them.
     void setRoots(const QStringList &roots) { m_roots = roots; }
+    /// Colors match lines by their file's language.
+    void setSyntaxHighlighting(bool on) { m_syntax = on; }
 
 private:
     void paintHeader(QPainter *painter, const QStyleOptionViewItem &option, int row) const;
@@ -33,4 +35,5 @@ private:
     QFileIconProvider m_iconProvider;
     mutable QHash<QString, QIcon> m_icons;
     QStringList m_roots;
+    bool m_syntax = true;
 };

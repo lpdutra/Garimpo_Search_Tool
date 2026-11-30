@@ -163,6 +163,7 @@ QWidget *MainWindow::buildResultsArea()
 
     m_model = new ResultsModel(this);
     m_delegate = new HighlightDelegate(m_model, this);
+    m_delegate->setSyntaxHighlighting(AppSettings::syntaxHighlighting());
     m_list = new QListView;
     m_list->setModel(m_model);
     m_list->setItemDelegate(m_delegate);
@@ -976,6 +977,8 @@ void MainWindow::showSettings()
     });
     dialog.exec();
     m_preview->setFontSize(AppSettings::previewFontSize());
+    m_delegate->setSyntaxHighlighting(AppSettings::syntaxHighlighting());
+    m_list->viewport()->update();
     if (syntax != AppSettings::syntaxHighlighting() || syntaxLimit != AppSettings::syntaxLimitMB()) {
         // Show the current file again under the new settings.
         m_preview->showMessage(QString());

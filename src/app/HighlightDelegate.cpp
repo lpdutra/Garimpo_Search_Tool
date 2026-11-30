@@ -1,6 +1,7 @@
 #include "HighlightDelegate.h"
 
 #include "ResultsModel.h"
+#include "Syntax.h"
 #include "Theme.h"
 
 #include <QApplication>
@@ -9,6 +10,8 @@
 #include <QFontDatabase>
 #include <QPainter>
 #include <QPainterPath>
+
+#include <vector>
 
 using namespace garimpo;
 
@@ -22,14 +25,16 @@ QColor highlightColor(const QPalette &palette)
     return Theme::matchBackground(palette);
 }
 
-/// Draws `text` from `x`, painting the spans behind it, and returns where it stopped.
+/// Draws `text` from `x`, painting the spans behind it. `colors`, when given, holds the text color of
+/// each character outside the spans.
 void drawSpans(QPainter *painter, const QFontMetrics &metrics, const QRect &rect, int x, const QString &text,
-               const Spans &spans, const QColor &mark, const QColor &textColor, const QColor &markText)
+               const Spans &spans, const QColor &mark, const QColor &textColor, const QColor &markText,
+               const std::vector<QColor> *colors = nullptr)
 {
     const int baseline = rect.top() + (rect.height() + metrics.ascent() - metrics.descent()) / 2;
     const int right = rect.right() - kPadding;
     qsizetype cursor = 0;
-    auto drawPiece = [&](qsizetype from, qsizetype length, bool marked) {
+    auto drawRun = [&](qsizetype from, qsizetype length, bool marked, const QColor &color) {
         if (length <= 0 || x >= right) return;
         QString piece = text.mid(from, length);
         piece.replace(QLatin1Char('\t'), QLatin1Char(' '));
@@ -41,13 +46,27 @@ void drawSpans(QPainter *painter, const QFontMetrics &metrics, const QRect &rect
             painter->setRenderHint(QPainter::Antialiasing);
             painter->fillPath(path, mark);
         }
-        painter->setPen(marked ? markText : textColor);
+        painter->setPen(color);
         if (x + width > right) {
             painter->drawText(x, baseline, metrics.elidedText(piece, Qt::ElideRight, right - x));
             x = right;
         } else {
             painter->drawText(x, baseline, piece);
             x += width;
+        }
+    };
+    auto drawPiece = [&](qsizetype from, qsizetype length, bool marked) {
+        if (marked || !colors) {
+            drawRun(from, length, marked, marked ? markText : textColor);
+            return;
+        }
+        // Splits the piece into runs of the same color.
+        const qsizetype end = from + length;
+        while (from < end && x < right) {
+            qsizetype next = from + 1;
+            while (next < end && (*colors)[size_t(next)] == (*colors)[size_t(from)]) ++next;
+            drawRun(from, next - from, false, (*colors)[size_t(from)]);
+            from = next;
         }
     };
     for (const Span &span : spans) {
@@ -199,6 +218,24 @@ void HighlightDelegate::paintMatch(QPainter *painter, const QStyleOptionViewItem
     for (const Span &span : match->spans)
         if (span.start >= indent) shifted.append(Span{qint32(span.start - indent), span.length});
 
-    drawSpans(painter, metrics, rect, rect.left() + kLineNumberWidth + 10, text.mid(indent), shifted, highlightColor(palette),
-              textColor, Qt::black);
+    const QString shown = text.mid(indent);
+    // The line is colored on its own, so a match inside a comment or string that began on an earlier
+    // line is colored as code. Selected rows keep the selection's text color.
+    std::vector<QColor> colors;
+    const FileResult *file = m_model->fileAt(row);
+    const SyntaxLanguage *language =
+        m_syntax && !selected && file && file->kind == FileKind::Text ? Syntax::forPath(file->path) : nullptr;
+    if (language) {
+        std::vector<SyntaxSpan> syntaxSpans;
+        Syntax::highlightLine(*language, shown, 0, &syntaxSpans);
+        colors.assign(size_t(shown.size()), textColor);
+        for (const SyntaxSpan &span : syntaxSpans) {
+            const QColor color = Theme::syntaxColor(palette, span.token);
+            const qsizetype end = qMin<qsizetype>(span.start + span.length, shown.size());
+            for (qsizetype i = qMax<qsizetype>(span.start, 0); i < end; ++i) colors[size_t(i)] = color;
+        }
+    }
+
+    drawSpans(painter, metrics, rect, rect.left() + kLineNumberWidth + 10, shown, shifted, highlightColor(palette),
+              textColor, Qt::black, language ? &colors : nullptr);
 }
