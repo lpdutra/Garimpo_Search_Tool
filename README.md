@@ -74,7 +74,7 @@ macOS (Homebrew):
 ```sh
 brew install qtbase cmake ninja
 brew install poppler            # optional, for PDF search
-scripts/build.sh                # build/Garimpo.app
+scripts/build.sh                # build.noindex/Garimpo.app
 scripts/build.sh --install      # also copy it to /Applications
 ```
 

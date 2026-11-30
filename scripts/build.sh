@@ -1,11 +1,11 @@
 #!/bin/sh
 # Builds Garimpo, runs the tests and optionally installs it.
 #
-#   scripts/build.sh                build into build/ and run the tests
+#   scripts/build.sh                build into build.noindex/ and run the tests
 #   scripts/build.sh --install      macOS: copy Garimpo.app to /Applications
 #                                   Linux: install into ~/.local (bin, desktop entry, icon)
 #   scripts/build.sh --standalone   macOS: bundle the Qt libraries inside the app (macdeployqt)
-#   scripts/build.sh --package      macOS: standalone build zipped for a release in build/
+#   scripts/build.sh --package      macOS: standalone build zipped for a release in build.noindex/
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -26,20 +26,21 @@ if [ "$(uname)" = "Darwin" ] && command -v brew >/dev/null 2>&1; then
     PREFIX_PATH="$(brew --prefix qtbase 2>/dev/null || true)"
 fi
 
+# The ".noindex" suffix keeps Spotlight and Launchpad from listing the development build.
 GENERATOR=""
 command -v ninja >/dev/null 2>&1 && GENERATOR="-G Ninja"
 
 # shellcheck disable=SC2086
-cmake -S . -B build $GENERATOR -DCMAKE_BUILD_TYPE=Release ${PREFIX_PATH:+-DCMAKE_PREFIX_PATH="$PREFIX_PATH"}
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+cmake -S . -B build.noindex $GENERATOR -DCMAKE_BUILD_TYPE=Release ${PREFIX_PATH:+-DCMAKE_PREFIX_PATH="$PREFIX_PATH"}
+cmake --build build.noindex --parallel
+ctest --test-dir build.noindex --output-on-failure
 
 if [ "$(uname)" = "Darwin" ]; then
-    APP=build/Garimpo.app
+    APP=build.noindex/Garimpo.app
     if [ "$STANDALONE" = 1 ]; then
         # Drop libraries left over from an earlier run so only current ones ship.
         rm -rf "$APP/Contents/Frameworks" "$APP/Contents/PlugIns" "$APP/Contents/Resources/qt.conf"
-        cmake --build build --target garimpo-app
+        cmake --build build.noindex --target garimpo-app
         "$PREFIX_PATH/bin/macdeployqt" "$APP" -always-overwrite \
             -executable="$APP/Contents/Helpers/garimpo"
     fi
@@ -47,7 +48,7 @@ if [ "$(uname)" = "Darwin" ]; then
     echo "Built $APP"
     if [ "$PACKAGE" = 1 ]; then
         VERSION="$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
-        ZIP="build/Garimpo-$VERSION-macos-$(uname -m).zip"
+        ZIP="build.noindex/Garimpo-$VERSION-macos-$(uname -m).zip"
         rm -f "$ZIP"
         ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
         echo "Packaged $ZIP"
@@ -59,9 +60,9 @@ if [ "$(uname)" = "Darwin" ]; then
         echo "Installed /Applications/Garimpo.app"
     fi
 else
-    echo "Built build/garimpo-gui and build/garimpo"
+    echo "Built build.noindex/garimpo-gui and build.noindex/garimpo"
     if [ "$INSTALL" = 1 ]; then
-        cmake --install build --prefix "$HOME/.local"
+        cmake --install build.noindex --prefix "$HOME/.local"
         command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$HOME/.local/share/applications" || true
         echo "Installed into $HOME/.local"
     fi
