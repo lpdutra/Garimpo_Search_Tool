@@ -353,7 +353,7 @@ void MainWindow::buildMenus()
                                keys(QKeyCombination(Qt::Key_F9)),
                                withFile([](const FileResult &file) { FileActions::openWithDefaultApp(file.path); }));
     m_showInFileManager = add(result, "result.showInFileManager", QStringLiteral("Show in File Manager"),
-                              keys(Qt::CTRL | Qt::SHIFT | Qt::Key_R),
+                              keys(Qt::Key_F10),
                               withFile([](const FileResult &file) { FileActions::revealInFileManager(file.path); }));
     result->addSeparator();
     m_copyPath = add(result, "result.copyPath", QStringLiteral("Copy Path"), keys(Qt::CTRL | Qt::SHIFT | Qt::Key_C),
