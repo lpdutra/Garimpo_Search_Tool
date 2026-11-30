@@ -2,6 +2,7 @@
 
 #include "Export.h"
 #include "Storage.h"
+#include "ShortcutMap.h"
 #include "Syntax.h"
 
 #include <QMainWindow>
@@ -17,6 +18,7 @@ class QListView;
 class QSplitter;
 class QStackedWidget;
 class QTabBar;
+class QAction;
 class QToolButton;
 class ResultsModel;
 class SearchForm;
@@ -84,6 +86,7 @@ private:
     void saveHistory();
 
     garimpo::History m_history;
+    ShortcutMap m_shortcuts;
     std::vector<SearchTab *> m_tabs;
 
     SearchForm *m_form;
@@ -104,4 +107,13 @@ private:
     const garimpo::SyntaxLanguage *m_previewLanguage = nullptr;
     QLabel *m_status;
     quint64 m_previewGeneration = 0;
+
+    QAction *m_openInEditor = nullptr;
+    QAction *m_openWithDefaultApp = nullptr;
+    QAction *m_showInFileManager = nullptr;
+    QAction *m_copyPath = nullptr;
+    QAction *m_copyName = nullptr;
+    QAction *m_copyFolder = nullptr;
+    QAction *m_copyLine = nullptr;
+    QAction *m_removeFromResults = nullptr;
 };

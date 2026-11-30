@@ -280,60 +280,124 @@ QWidget *MainWindow::buildResultsArea()
 
 void MainWindow::buildMenus()
 {
+    // Every command goes through the shortcut map, so Settings › Shortcuts can change its keys.
+    QString group;
+    auto add = [this, &group](QMenu *menu, const char *id, const QString &title, const QList<QKeySequence> &keys, auto slot,
+                              const QString &name = {}) {
+        QAction *action = menu->addAction(title);
+        connect(action, &QAction::triggered, this, slot);
+        m_shortcuts.add(action, QString::fromLatin1(id), group, keys, name);
+        return action;
+    };
+    // Platform bindings, without the media keys (Back, Zoom In…) that only special keyboards have.
+    auto standard = [](QKeySequence::StandardKey key) {
+        QList<QKeySequence> bindings = QKeySequence::keyBindings(key);
+        bindings.removeIf([](const QKeySequence &sequence) { return sequence[0].key() >= Qt::Key_Back; });
+        return bindings;
+    };
+    auto keys = [](QKeyCombination combination) { return QList<QKeySequence>{QKeySequence(combination)}; };
+
     QMenu *file = menuBar()->addMenu(QStringLiteral("&File"));
-    file->addAction(QStringLiteral("New Search"), QKeySequence::New, m_form, &SearchForm::focusPattern);
-    file->addAction(QStringLiteral("Open Results…"), QKeySequence::Open, this, &MainWindow::openResults);
+    group = QStringLiteral("File");
+    add(file, "file.newSearch", QStringLiteral("New Search"), standard(QKeySequence::New), [this] { m_form->focusPattern(); });
+    add(file, "file.openResults", QStringLiteral("Open Results…"), standard(QKeySequence::Open), [this] { openResults(); });
     file->addSeparator();
-    file->addAction(QStringLiteral("Save Results"), QKeySequence::Save, this, [this] { saveResults(false); });
-    file->addAction(QStringLiteral("Save Results As…"), QKeySequence::SaveAs, this, [this] { saveResults(true); });
+    add(file, "file.save", QStringLiteral("Save Results"), standard(QKeySequence::Save), [this] { saveResults(false); });
+    add(file, "file.saveAs", QStringLiteral("Save Results As…"), standard(QKeySequence::SaveAs), [this] { saveResults(true); });
     QMenu *exportMenu = file->addMenu(QStringLiteral("Export"));
-    for (ExportFormat format : {ExportFormat::Text, ExportFormat::Csv, ExportFormat::Html})
-        exportMenu->addAction(Exporter::title(format) + QStringLiteral("…"), this, [this, format] { exportResults(format); });
-    file->addAction(QStringLiteral("Print Results…"), QKeySequence::Print, this, &MainWindow::printResults);
+    add(exportMenu, "file.exportText", Exporter::title(ExportFormat::Text) + QStringLiteral("…"), {}, [this] { exportResults(ExportFormat::Text); },
+        QStringLiteral("Export as Plain Text"));
+    add(exportMenu, "file.exportCsv", Exporter::title(ExportFormat::Csv) + QStringLiteral("…"), {}, [this] { exportResults(ExportFormat::Csv); },
+        QStringLiteral("Export as CSV"));
+    add(exportMenu, "file.exportHtml", Exporter::title(ExportFormat::Html) + QStringLiteral("…"), {}, [this] { exportResults(ExportFormat::Html); },
+        QStringLiteral("Export as HTML"));
+    add(file, "file.print", QStringLiteral("Print Results…"), standard(QKeySequence::Print), [this] { printResults(); });
     file->addSeparator();
-    file->addAction(QStringLiteral("Close Tab"), QKeySequence::Close, this, [this] {
+    add(file, "file.closeTab", QStringLiteral("Close Tab"), standard(QKeySequence::Close), [this] {
         if (m_tabBar->currentIndex() >= 0) closeTab(m_tabBar->currentIndex());
     });
-    QAction *settings = file->addAction(QStringLiteral("Settings…"), QKeySequence::Preferences, this, &MainWindow::showSettings);
+    QAction *settings = add(file, "file.settings", QStringLiteral("Settings…"), standard(QKeySequence::Preferences),
+                            [this] { showSettings(); });
     settings->setMenuRole(QAction::PreferencesRole);
-    QAction *quit = file->addAction(QStringLiteral("Quit"), QKeySequence::Quit, this, &QWidget::close);
+    QAction *quit = add(file, "file.quit", QStringLiteral("Quit"), standard(QKeySequence::Quit), [this] { close(); });
     quit->setMenuRole(QAction::QuitRole);
 
     QMenu *searchMenu = menuBar()->addMenu(QStringLiteral("&Search"));
-    searchMenu->addAction(QStringLiteral("Search"), QKeySequence(Qt::CTRL | Qt::Key_Return), this, &MainWindow::search);
-    searchMenu->addAction(QStringLiteral("Search Again"), QKeySequence::Refresh, this, [this] { searchAgain(); });
-    searchMenu->addAction(QStringLiteral("Stop"), QKeySequence(Qt::Key_Escape), this, [this] { stop(); });
+    group = QStringLiteral("Search");
+    add(searchMenu, "search.search", QStringLiteral("Search"), keys(Qt::CTRL | Qt::Key_Return), [this] { search(); });
+    add(searchMenu, "search.again", QStringLiteral("Search Again"), standard(QKeySequence::Refresh), [this] { searchAgain(); });
+    add(searchMenu, "search.stop", QStringLiteral("Stop"), keys(QKeyCombination(Qt::Key_Escape)), [this] { stop(); });
     searchMenu->addSeparator();
-    searchMenu->addAction(QStringLiteral("Replace…"), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_F), this, &MainWindow::replace);
-    searchMenu->addAction(QStringLiteral("Undo Last Replace…"), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_Z), this, &MainWindow::undoLastReplace);
+    add(searchMenu, "search.replace", QStringLiteral("Replace…"), keys(Qt::CTRL | Qt::ALT | Qt::Key_F), [this] { replace(); });
+    add(searchMenu, "search.undoReplace", QStringLiteral("Undo Last Replace…"), keys(Qt::CTRL | Qt::ALT | Qt::Key_Z),
+        [this] { undoLastReplace(); });
     searchMenu->addSeparator();
-    searchMenu->addAction(QStringLiteral("Next Match"), QKeySequence::FindNext, this, [this] { stepMatch(1); });
-    searchMenu->addAction(QStringLiteral("Previous Match"), QKeySequence::FindPrevious, this, [this] { stepMatch(-1); });
-    searchMenu->addAction(QStringLiteral("Next File"), QKeySequence(Qt::CTRL | Qt::Key_Down), this, [this] { stepFile(1); });
-    searchMenu->addAction(QStringLiteral("Previous File"), QKeySequence(Qt::CTRL | Qt::Key_Up), this, [this] { stepFile(-1); });
-    searchMenu->addSeparator();
-    searchMenu->addAction(QStringLiteral("Open in Editor"), QKeySequence(Qt::CTRL | Qt::Key_E), this, &MainWindow::openSelection);
-    searchMenu->addAction(QStringLiteral("Show in File Manager"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R), this, [this] {
-        if (const FileResult *file = m_model->fileAt(m_list->currentIndex().row())) FileActions::revealInFileManager(file->path);
+    add(searchMenu, "search.nextMatch", QStringLiteral("Next Match"), standard(QKeySequence::FindNext), [this] { stepMatch(1); });
+    add(searchMenu, "search.previousMatch", QStringLiteral("Previous Match"), standard(QKeySequence::FindPrevious),
+        [this] { stepMatch(-1); });
+    add(searchMenu, "search.nextFile", QStringLiteral("Next File"), keys(Qt::CTRL | Qt::Key_Down), [this] { stepFile(1); });
+    add(searchMenu, "search.previousFile", QStringLiteral("Previous File"), keys(Qt::CTRL | Qt::Key_Up), [this] { stepFile(-1); });
+
+    // Commands on the selected result; the result list's context menu shows the same actions.
+    QMenu *result = menuBar()->addMenu(QStringLiteral("&Result"));
+    group = QStringLiteral("Result");
+    auto withFile = [this](auto use) {
+        return [this, use] {
+            if (const FileResult *file = m_model->fileAt(m_list->currentIndex().row())) use(*file);
+        };
+    };
+    m_openInEditor = add(result, "result.openInEditor", QStringLiteral("Open in Editor"), keys(Qt::CTRL | Qt::Key_E),
+                         [this] { openSelection(); });
+    m_openWithDefaultApp = add(result, "result.openWithDefaultApp", QStringLiteral("Open with Default App"),
+                               keys(QKeyCombination(Qt::Key_F9)),
+                               withFile([](const FileResult &file) { FileActions::openWithDefaultApp(file.path); }));
+    m_showInFileManager = add(result, "result.showInFileManager", QStringLiteral("Show in File Manager"),
+                              keys(Qt::CTRL | Qt::SHIFT | Qt::Key_R),
+                              withFile([](const FileResult &file) { FileActions::revealInFileManager(file.path); }));
+    result->addSeparator();
+    m_copyPath = add(result, "result.copyPath", QStringLiteral("Copy Path"), keys(Qt::CTRL | Qt::SHIFT | Qt::Key_C),
+                     withFile([](const FileResult &file) { FileActions::copyToClipboard(file.path); }));
+    m_copyName = add(result, "result.copyName", QStringLiteral("Copy Name"), keys(Qt::CTRL | Qt::ALT | Qt::Key_C),
+                     withFile([](const FileResult &file) { FileActions::copyToClipboard(file.name()); }));
+    m_copyFolder = add(result, "result.copyFolder", QStringLiteral("Copy Folder"), keys(Qt::CTRL | Qt::SHIFT | Qt::Key_D),
+                       withFile([](const FileResult &file) { FileActions::copyToClipboard(file.directory()); }));
+    m_copyLine = add(result, "result.copyLine", QStringLiteral("Copy Line"), keys(Qt::CTRL | Qt::SHIFT | Qt::Key_L), [this] {
+        if (const LineMatch *match = m_model->matchAt(m_list->currentIndex().row())) FileActions::copyToClipboard(match->text);
+    });
+    result->addSeparator();
+#ifdef Q_OS_MACOS
+    const QList<QKeySequence> removeKeys = keys(Qt::CTRL | Qt::Key_Backspace);
+#else
+    const QList<QKeySequence> removeKeys = keys(QKeyCombination(Qt::Key_Delete));
+#endif
+    m_removeFromResults = add(result, "result.remove", QStringLiteral("Remove from Results"), removeKeys, [this] {
+        const int row = m_list->currentIndex().row();
+        if (row < 0 || !m_model->fileAt(row)) return;
+        if (SearchTab *tab = currentTab()) tab->removeFile(m_model->rowAt(row).file);
     });
 
+    // Shown with their shortcuts in the context menu too; macOS hides them there by default.
+    for (QAction *action : result->actions()) action->setShortcutVisibleInContextMenu(true);
+
     QMenu *view = menuBar()->addMenu(QStringLiteral("&View"));
-    view->addAction(QStringLiteral("Next Tab"), QKeySequence::NextChild, this, [this] {
+    group = QStringLiteral("View");
+    add(view, "view.nextTab", QStringLiteral("Next Tab"), standard(QKeySequence::NextChild), [this] {
         if (m_tabBar->count()) m_tabBar->setCurrentIndex((m_tabBar->currentIndex() + 1) % m_tabBar->count());
     });
-    view->addAction(QStringLiteral("Previous Tab"), QKeySequence::PreviousChild, this, [this] {
+    add(view, "view.previousTab", QStringLiteral("Previous Tab"), standard(QKeySequence::PreviousChild), [this] {
         if (m_tabBar->count()) m_tabBar->setCurrentIndex((m_tabBar->currentIndex() - 1 + m_tabBar->count()) % m_tabBar->count());
     });
-    view->addAction(QStringLiteral("Rename Tab…"), this, [this] { renameTab(m_tabBar->currentIndex()); });
+    add(view, "view.renameTab", QStringLiteral("Rename Tab…"), {}, [this] { renameTab(m_tabBar->currentIndex()); });
     view->addSeparator();
-    view->addAction(QStringLiteral("Larger Preview Text"), QKeySequence::ZoomIn, this, [this] {
+    add(view, "view.largerText", QStringLiteral("Larger Preview Text"), standard(QKeySequence::ZoomIn), [this] {
         AppSettings::setPreviewFontSize(qMin(28, AppSettings::previewFontSize() + 1));
         m_preview->setFontSize(AppSettings::previewFontSize());
     });
-    view->addAction(QStringLiteral("Smaller Preview Text"), QKeySequence::ZoomOut, this, [this] {
+    add(view, "view.smallerText", QStringLiteral("Smaller Preview Text"), standard(QKeySequence::ZoomOut), [this] {
         AppSettings::setPreviewFontSize(qMax(8, AppSettings::previewFontSize() - 1));
         m_preview->setFontSize(AppSettings::previewFontSize());
     });
+    add(view, "view.highlightSyntax", QStringLiteral("Highlight Syntax"), {}, [this] { highlightPreviewNow(); });
 }
 
 // MARK: Searching
@@ -680,26 +744,15 @@ void MainWindow::showResultMenu(const QPoint &position)
     const QModelIndex index = m_list->indexAt(position);
     if (!index.isValid()) return;
     m_list->setCurrentIndex(index);
-    const FileResult *file = m_model->fileAt(index.row());
-    const LineMatch *match = m_model->matchAt(index.row());
-    if (!file) return;
-    const QString path = file->path;
-    const QString name = file->name();
-    const QString line = match ? match->text : QString();
-    const int fileIndex = m_model->rowAt(index.row()).file;
+    if (!m_model->fileAt(index.row())) return;
 
     QMenu menu(this);
-    menu.addAction(QStringLiteral("Open in Editor"), this, &MainWindow::openSelection);
-    menu.addAction(QStringLiteral("Open with Default App"), this, [path] { FileActions::openWithDefaultApp(path); });
-    menu.addAction(QStringLiteral("Show in File Manager"), this, [path] { FileActions::revealInFileManager(path); });
+    menu.addActions({m_openInEditor, m_openWithDefaultApp, m_showInFileManager});
     menu.addSeparator();
-    menu.addAction(QStringLiteral("Copy Path"), this, [path] { FileActions::copyToClipboard(path); });
-    menu.addAction(QStringLiteral("Copy Name"), this, [name] { FileActions::copyToClipboard(name); });
-    if (match) menu.addAction(QStringLiteral("Copy Line"), this, [line] { FileActions::copyToClipboard(line); });
+    menu.addActions({m_copyPath, m_copyName, m_copyFolder});
+    if (m_model->matchAt(index.row())) menu.addAction(m_copyLine);
     menu.addSeparator();
-    menu.addAction(QStringLiteral("Remove from Results"), this, [this, fileIndex] {
-        if (SearchTab *tab = currentTab()) tab->removeFile(fileIndex);
-    });
+    menu.addAction(m_removeFromResults);
     menu.exec(m_list->viewport()->mapToGlobal(position));
 }
 
@@ -915,7 +968,7 @@ void MainWindow::showSettings()
 {
     const bool syntax = AppSettings::syntaxHighlighting();
     const int syntaxLimit = AppSettings::syntaxLimitMB();
-    SettingsDialog dialog(&m_history, this);
+    SettingsDialog dialog(&m_history, &m_shortcuts, this);
     connect(&dialog, &SettingsDialog::historyChanged, this, [this] {
         saveHistory();
         m_form->refreshHistory();

@@ -3,6 +3,7 @@
 #include "AppSettings.h"
 #include "Documents.h"
 #include "Replace.h"
+#include "ShortcutMap.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -12,6 +13,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -37,12 +39,14 @@ QLabel *note(const QString &text)
 
 } // namespace
 
-SettingsDialog::SettingsDialog(History *history, QWidget *parent) : QDialog(parent), m_history(history)
+SettingsDialog::SettingsDialog(History *history, ShortcutMap *shortcuts, QWidget *parent)
+    : QDialog(parent), m_history(history), m_shortcuts(shortcuts)
 {
     setWindowTitle(QStringLiteral("Settings"));
     resize(640, 480);
     auto *tabs = new QTabWidget;
     tabs->addTab(generalPage(), QStringLiteral("General"));
+    tabs->addTab(shortcutsPage(), QStringLiteral("Shortcuts"));
     tabs->addTab(historyPage(), QStringLiteral("History"));
     tabs->addTab(storagePage(), QStringLiteral("Storage"));
     auto *close = new QPushButton(QStringLiteral("Close"));
@@ -132,6 +136,148 @@ QWidget *SettingsDialog::generalPage()
     form->addRow(QStringLiteral("Matches per search"), maxTotal);
     form->addRow(QString(), note(QStringLiteral("Limits keep memory low on huge folders; the status bar tells when one is reached.")));
     return page;
+}
+
+QWidget *SettingsDialog::shortcutsPage()
+{
+    auto *page = new QWidget;
+    auto *filter = new QLineEdit;
+    filter->setPlaceholderText(QStringLiteral("Filter commands or shortcuts"));
+    filter->setClearButtonEnabled(true);
+
+    m_commands = new QTreeWidget;
+    m_commands->setColumnCount(2);
+    m_commands->setHeaderLabels({QStringLiteral("Command"), QStringLiteral("Shortcut")});
+    m_commands->setRootIsDecorated(false);
+    m_commands->setUniformRowHeights(true);
+    m_commands->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_commands->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    connect(m_commands, &QTreeWidget::currentItemChanged, this, [this] { showSelectedShortcut(); });
+
+    m_keyEdit = new QKeySequenceEdit;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    m_keyEdit->setMaximumSequenceLength(1);
+#endif
+    m_keyEdit->setToolTip(QStringLiteral("Click and press the new shortcut"));
+    connect(m_keyEdit, &QKeySequenceEdit::editingFinished, this, [this] {
+        const QKeySequence sequence = m_keyEdit->keySequence();
+        // A single key combination per command keeps the menus readable.
+        assignShortcut(sequence.isEmpty() ? QKeySequence() : QKeySequence(sequence[0]));
+    });
+    m_clearKey = new QPushButton(QStringLiteral("Clear"));
+    connect(m_clearKey, &QPushButton::clicked, this, [this] { assignShortcut(QKeySequence()); });
+    m_resetKey = new QPushButton(QStringLiteral("Reset"));
+    connect(m_resetKey, &QPushButton::clicked, this, [this] {
+        m_shortcuts->reset(selectedCommand());
+        reloadShortcuts();
+    });
+    auto *resetAll = new QPushButton(QStringLiteral("Reset All"));
+    connect(resetAll, &QPushButton::clicked, this, [this] {
+        if (QMessageBox::question(this, QStringLiteral("Reset all shortcuts"),
+                                  QStringLiteral("Restore the default shortcut of every command?"))
+            != QMessageBox::Yes)
+            return;
+        m_shortcuts->resetAll();
+        reloadShortcuts();
+    });
+
+    connect(filter, &QLineEdit::textChanged, this, [this](const QString &text) {
+        for (int i = 0; i < m_commands->topLevelItemCount(); ++i) {
+            QTreeWidgetItem *item = m_commands->topLevelItem(i);
+            const bool header = item->data(0, Qt::UserRole).toString().isEmpty();
+            item->setHidden(!header && !text.isEmpty() && !item->text(0).contains(text, Qt::CaseInsensitive)
+                            && !item->text(1).contains(text, Qt::CaseInsensitive));
+        }
+    });
+
+    auto *editRow = new QHBoxLayout;
+    editRow->addWidget(new QLabel(QStringLiteral("Shortcut")));
+    editRow->addWidget(m_keyEdit, 1);
+    editRow->addWidget(m_clearKey);
+    editRow->addWidget(m_resetKey);
+    editRow->addSpacing(12);
+    editRow->addWidget(resetAll);
+
+    auto *layout = new QVBoxLayout(page);
+    layout->addWidget(filter);
+    layout->addWidget(m_commands, 1);
+    layout->addLayout(editRow);
+    layout->addWidget(note(QStringLiteral("Select a command, click the shortcut field and press the keys. "
+                                          "Changed shortcuts are shown in bold.")));
+    reloadShortcuts();
+    return page;
+}
+
+QString SettingsDialog::selectedCommand() const
+{
+    const QTreeWidgetItem *item = m_commands->currentItem();
+    return item ? item->data(0, Qt::UserRole).toString() : QString();
+}
+
+void SettingsDialog::reloadShortcuts()
+{
+    const QString selected = selectedCommand();
+    m_commands->clear();
+    QString group;
+    QTreeWidgetItem *current = nullptr;
+    for (const ShortcutMap::Command &command : m_shortcuts->commands()) {
+        if (command.group != group) {
+            group = command.group;
+            auto *header = new QTreeWidgetItem(m_commands, {group});
+            QFont font = header->font(0);
+            font.setBold(true);
+            header->setFont(0, font);
+            header->setFlags(Qt::ItemIsEnabled);
+            header->setForeground(0, palette().color(QPalette::PlaceholderText));
+        }
+        auto *item = new QTreeWidgetItem(m_commands, {QStringLiteral("    ") + ShortcutMap::title(command),
+                                                      ShortcutMap::text(command.action->shortcuts())});
+        item->setData(0, Qt::UserRole, command.id);
+        if (!m_shortcuts->isDefault(command.id)) {
+            QFont font = item->font(1);
+            font.setBold(true);
+            item->setFont(1, font);
+            item->setToolTip(1, QStringLiteral("Default: %1").arg(command.defaults.isEmpty()
+                                                                       ? QStringLiteral("none")
+                                                                       : ShortcutMap::text(command.defaults)));
+        }
+        if (command.id == selected) current = item;
+    }
+    if (current) m_commands->setCurrentItem(current);
+    showSelectedShortcut();
+}
+
+void SettingsDialog::showSelectedShortcut()
+{
+    const QString id = selectedCommand();
+    const bool hasCommand = !id.isEmpty();
+    m_keyEdit->setEnabled(hasCommand);
+    m_clearKey->setEnabled(hasCommand && !m_shortcuts->keys(id).isEmpty());
+    m_resetKey->setEnabled(hasCommand && !m_shortcuts->isDefault(id));
+    const QList<QKeySequence> keys = m_shortcuts->keys(id);
+    m_keyEdit->setKeySequence(keys.isEmpty() ? QKeySequence() : keys.first());
+}
+
+void SettingsDialog::assignShortcut(const QKeySequence &sequence)
+{
+    const QString id = selectedCommand();
+    if (id.isEmpty()) return;
+    if (const ShortcutMap::Command *other = m_shortcuts->owner(sequence, id)) {
+        const auto answer = QMessageBox::question(
+            this, QStringLiteral("Shortcut in use"),
+            QStringLiteral("%1 is already used by \"%2\". Move it to \"%3\"?")
+                .arg(sequence.toString(QKeySequence::NativeText), ShortcutMap::title(*other),
+                     ShortcutMap::title(*m_shortcuts->find(id))));
+        if (answer != QMessageBox::Yes) {
+            showSelectedShortcut();
+            return;
+        }
+        QList<QKeySequence> remaining = other->action->shortcuts();
+        remaining.removeAll(sequence);
+        m_shortcuts->setKeys(other->id, remaining);
+    }
+    m_shortcuts->setKeys(id, sequence.isEmpty() ? QList<QKeySequence>() : QList<QKeySequence>{sequence});
+    reloadShortcuts();
 }
 
 QWidget *SettingsDialog::historyPage()
