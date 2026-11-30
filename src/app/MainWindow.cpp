@@ -332,11 +332,12 @@ void MainWindow::buildMenus()
     add(searchMenu, "search.undoReplace", QStringLiteral("Undo Last Replace…"), keys(Qt::CTRL | Qt::ALT | Qt::Key_Z),
         [this] { undoLastReplace(); });
     searchMenu->addSeparator();
-    add(searchMenu, "search.nextMatch", QStringLiteral("Next Match"), standard(QKeySequence::FindNext), [this] { stepMatch(1); });
-    add(searchMenu, "search.previousMatch", QStringLiteral("Previous Match"), standard(QKeySequence::FindPrevious),
+    add(searchMenu, "search.nextMatch", QStringLiteral("Next Match"), keys(Qt::ALT | Qt::Key_Down), [this] { stepMatch(1); });
+    add(searchMenu, "search.previousMatch", QStringLiteral("Previous Match"), keys(Qt::ALT | Qt::Key_Up),
         [this] { stepMatch(-1); });
-    add(searchMenu, "search.nextFile", QStringLiteral("Next File"), keys(Qt::CTRL | Qt::Key_Down), [this] { stepFile(1); });
-    add(searchMenu, "search.previousFile", QStringLiteral("Previous File"), keys(Qt::CTRL | Qt::Key_Up), [this] { stepFile(-1); });
+    add(searchMenu, "search.nextFile", QStringLiteral("Next File"), keys(Qt::CTRL | Qt::Key_G), [this] { stepFile(1); });
+    add(searchMenu, "search.previousFile", QStringLiteral("Previous File"), keys(Qt::CTRL | Qt::SHIFT | Qt::Key_G),
+        [this] { stepFile(-1); });
 
     // Commands on the selected result; the result list's context menu shows the same actions.
     QMenu *result = menuBar()->addMenu(QStringLiteral("&Result"));

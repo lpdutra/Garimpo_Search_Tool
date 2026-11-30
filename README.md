@@ -20,9 +20,9 @@ and the app stays under 100 MB of memory with all those results open.
     `"exact phrases"` and `/regex/` terms. Adjacent terms are ANDed. Evaluated per line or per file.
   - An empty pattern lists every file accepted by the masks; *File names only* matches names instead.
 - **Results** grouped by file with highlighted matches, a path filter and sorting, plus a preview
-  with line numbers that scrolls to the selected match. F3 / Shift+F3 (⌘G / ⇧⌘G on macOS) move
-  between matches, Ctrl+Down / Ctrl+Up between files. Return or a double-click opens the editor at
-  the matching line.
+  with line numbers that scrolls to the selected match. Alt+Down / Alt+Up (⌥↓ / ⌥↑ on macOS) move
+  between matches, Ctrl+G / Ctrl+Shift+G (⌘G / ⇧⌘G) between files. Return or a double-click opens
+  the editor at the matching line.
 - **Syntax highlighting** in the preview for 25 languages, among them ABL/Progress 4GL (`.p .i .w .cls
   .df`), SQL, C#, Java, JavaScript/TypeScript, Python, shell scripts, XML/HTML, JSON and YAML. Only the
   lines on screen are colored, so big files stay quick; files over a size limit (2 MB by default,
