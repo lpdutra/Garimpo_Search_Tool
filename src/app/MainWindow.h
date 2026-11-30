@@ -5,6 +5,7 @@
 #include "ShortcutMap.h"
 #include "Syntax.h"
 
+#include <QHash>
 #include <QMainWindow>
 
 #include <vector>
@@ -68,6 +69,11 @@ private:
     void stepFile(int step);
     void updateStatus();
     void highlightPreviewNow();
+    /// The language a file is colored with: the one chosen for it, or its extension's.
+    const garimpo::SyntaxLanguage *languageFor(const garimpo::FileResult &file) const;
+    void chooseLanguage();
+    /// Shows the current file again, e.g. after its language or the syntax settings changed.
+    void reloadPreview();
     void showSlowSyntaxNotice(qint64 fileSize, qint64 milliseconds);
 
     // Files
@@ -105,6 +111,10 @@ private:
     QWidget *m_syntaxNotice;
     QLabel *m_syntaxNoticeText;
     const garimpo::SyntaxLanguage *m_previewLanguage = nullptr;
+    QToolButton *m_languageButton;
+    /// Languages chosen in the preview for files whose extension misleads, by path; empty is plain text.
+    /// Kept until the app quits.
+    QHash<QString, QString> m_languageOverrides;
     QLabel *m_status;
     quint64 m_previewGeneration = 0;
 

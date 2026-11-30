@@ -623,6 +623,8 @@ const SyntaxLanguage *named(const QString &name) { return registry().byName.valu
 
 QString name(const SyntaxLanguage &language) { return language.name; }
 
+QStringList extensions(const SyntaxLanguage &language) { return words(language.def.extensions); }
+
 QStringList names()
 {
     QStringList list;

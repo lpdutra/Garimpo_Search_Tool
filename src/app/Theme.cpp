@@ -101,6 +101,8 @@ QLabel#previewPosition { color: %6; font-weight: bold; }
 QWidget#previewHeader, QWidget#resultsHeader { background: %7; }
 QToolButton#highlightButton { border: 1px solid %6; border-radius: 5px; padding: 1px 8px; color: %6; }
 QToolButton#highlightButton:hover { background: %6; color: white; }
+QToolButton#languageButton { border: none; border-radius: 4px; padding: 1px 4px; color: %6; }
+QToolButton#languageButton:hover { background: %3; }
 QWidget#syntaxNotice { background: %8; }
 )")
                           .arg(css(text), css(hover), css(accentSoft(palette, 0.55)), css(border), css(base),

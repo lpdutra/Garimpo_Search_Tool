@@ -26,7 +26,8 @@ and the app stays under 100 MB of memory with all those results open.
 - **Syntax highlighting** in the preview for 25 languages, among them ABL/Progress 4GL (`.p .i .w .cls
   .df`), SQL, C#, Java, JavaScript/TypeScript, Python, shell scripts, XML/HTML, JSON and YAML. Only the
   lines on screen are colored, so big files stay quick; files over a size limit (2 MB by default,
-  set in Settings) get a **Highlight Syntax** button instead.
+  set in Settings) get a **Highlight Syntax** button instead. Clicking the language name in the preview
+  picks another one for a file whose extension is misleading.
 - **Keyboard shortcuts** for every command, changed in Settings › Shortcuts. The result list's context
   menu shows them: Open with Default App is F9, Show in File Manager is F10, and Copy Path / Name /
   Folder / Line are ⇧⌘C / ⌥⌘C / ⇧⌘D / ⇧⌘L (Ctrl instead of ⌘ on Linux).

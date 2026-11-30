@@ -51,6 +51,7 @@ if(GARIMPO_BUILD_APP)
         src/app/AppSettings.cpp
         src/app/FileActions.cpp
         src/app/HighlightDelegate.cpp
+        src/app/LanguagePicker.cpp
         src/app/MainWindow.cpp
         src/app/PreviewView.cpp
         src/app/ReplaceDialog.cpp

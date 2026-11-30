@@ -6,7 +6,14 @@
 #include <QIcon>
 #include <QStyledItemDelegate>
 
+#include <functional>
+
 class ResultsModel;
+
+namespace garimpo {
+class SyntaxLanguage;
+struct FileResult;
+} // namespace garimpo
 
 /// Paints result rows directly: file headers and match lines with highlighted spans.
 class HighlightDelegate : public QStyledItemDelegate {
@@ -20,8 +27,11 @@ public:
 
     /// Folders of the current search, used to show paths relative to them.
     void setRoots(const QStringList &roots) { m_roots = roots; }
-    /// Colors match lines by their file's language.
-    void setSyntaxHighlighting(bool on) { m_syntax = on; }
+    /// Colors match lines by the language this returns for their file; none leaves them plain.
+    void setLanguageResolver(std::function<const garimpo::SyntaxLanguage *(const garimpo::FileResult &)> resolver)
+    {
+        m_language = std::move(resolver);
+    }
 
 private:
     void paintHeader(QPainter *painter, const QStyleOptionViewItem &option, int row) const;
@@ -35,5 +45,5 @@ private:
     QFileIconProvider m_iconProvider;
     mutable QHash<QString, QIcon> m_icons;
     QStringList m_roots;
-    bool m_syntax = true;
+    std::function<const garimpo::SyntaxLanguage *(const garimpo::FileResult &)> m_language;
 };

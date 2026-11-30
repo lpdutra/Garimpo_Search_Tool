@@ -224,7 +224,7 @@ void HighlightDelegate::paintMatch(QPainter *painter, const QStyleOptionViewItem
     std::vector<QColor> colors;
     const FileResult *file = m_model->fileAt(row);
     const SyntaxLanguage *language =
-        m_syntax && !selected && file && file->kind == FileKind::Text ? Syntax::forPath(file->path) : nullptr;
+        m_language && !selected && file ? m_language(*file) : nullptr;
     if (language) {
         std::vector<SyntaxSpan> syntaxSpans;
         Syntax::highlightLine(*language, shown, 0, &syntaxSpans);

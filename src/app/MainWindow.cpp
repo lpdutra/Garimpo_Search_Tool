@@ -3,6 +3,7 @@
 #include "AppSettings.h"
 #include "FileActions.h"
 #include "HighlightDelegate.h"
+#include "LanguagePicker.h"
 #include "PreviewView.h"
 #include "ReplaceDialog.h"
 #include "ResultsModel.h"
@@ -163,7 +164,7 @@ QWidget *MainWindow::buildResultsArea()
 
     m_model = new ResultsModel(this);
     m_delegate = new HighlightDelegate(m_model, this);
-    m_delegate->setSyntaxHighlighting(AppSettings::syntaxHighlighting());
+    m_delegate->setLanguageResolver([this](const FileResult &file) { return languageFor(file); });
     m_list = new QListView;
     m_list->setModel(m_model);
     m_list->setItemDelegate(m_delegate);
@@ -231,6 +232,17 @@ QWidget *MainWindow::buildResultsArea()
     connect(m_highlightButton, &QToolButton::clicked, this, &MainWindow::highlightPreviewNow);
     previewHeader->addWidget(m_highlightButton);
     previewHeader->addWidget(m_previewInfo);
+    m_languageButton = new QToolButton;
+    m_languageButton->setObjectName(QStringLiteral("languageButton"));
+    m_languageButton->setCursor(Qt::PointingHandCursor);
+    m_languageButton->setAttribute(Qt::WA_MacNormalSize);
+    QFont languageFont = QApplication::font();
+    languageFont.setBold(true);
+    m_languageButton->setFont(languageFont);
+    m_languageButton->setToolTip(QStringLiteral("Language used to color this file"));
+    m_languageButton->hide();
+    connect(m_languageButton, &QToolButton::clicked, this, &MainWindow::chooseLanguage);
+    previewHeader->addWidget(m_languageButton);
 
     m_syntaxNotice = new QWidget;
     m_syntaxNotice->setObjectName(QStringLiteral("syntaxNotice"));
@@ -623,6 +635,7 @@ void MainWindow::updatePreview()
         m_previewInfo->clear();
         m_preview->showMessage(QString());
         m_highlightButton->hide();
+        m_languageButton->hide();
         m_syntaxNotice->hide();
         return;
     }
@@ -635,11 +648,11 @@ void MainWindow::updatePreview()
                                      folder.toHtmlEscaped()));
     QString info = match ? QStringLiteral("Line %1, col %2").arg(match->lineNumber).arg(match->column()) : QString();
     if (!file->encoding.isEmpty()) info += (info.isEmpty() ? QString() : QStringLiteral("  ·  ")) + file->encoding;
-    const SyntaxLanguage *language = file->kind == FileKind::Text && AppSettings::syntaxHighlighting()
-        ? Syntax::forPath(file->path)
-        : nullptr;
-    if (language) info += (info.isEmpty() ? QString() : QStringLiteral("  ·  ")) + Syntax::name(*language);
-    m_previewInfo->setText(info);
+    const SyntaxLanguage *language = languageFor(*file);
+    const bool canColor = file->kind == FileKind::Text && AppSettings::syntaxHighlighting();
+    m_previewInfo->setText(canColor && !info.isEmpty() ? info + QStringLiteral("  ·") : info);
+    m_languageButton->setText(language ? Syntax::name(*language) : QStringLiteral("Plain Text"));
+    m_languageButton->setVisible(canColor);
 
     if (m_preview->shownPath() == file->path) {
         m_preview->selectMatch(match);
@@ -709,6 +722,38 @@ void MainWindow::highlightPreviewNow()
     m_preview->setSyntax(m_previewLanguage, Syntax::lineStates(*m_previewLanguage, m_preview->toPlainText()));
     QApplication::restoreOverrideCursor();
     m_highlightButton->hide();
+}
+
+const SyntaxLanguage *MainWindow::languageFor(const FileResult &file) const
+{
+    if (file.kind != FileKind::Text || !AppSettings::syntaxHighlighting()) return nullptr;
+    const auto chosen = m_languageOverrides.constFind(file.path);
+    if (chosen == m_languageOverrides.constEnd()) return Syntax::forPath(file.path);
+    return chosen->isEmpty() ? nullptr : Syntax::named(*chosen);
+}
+
+void MainWindow::chooseLanguage()
+{
+    const FileResult *file = m_model->fileAt(m_list->currentIndex().row());
+    if (!file) return;
+    const QString path = file->path;
+    const SyntaxLanguage *detected = Syntax::forPath(path);
+    const auto chosen = m_languageOverrides.constFind(path);
+    const bool automatic = chosen == m_languageOverrides.constEnd();
+    const QString current = automatic ? QString() : *chosen;
+    LanguagePicker::open(m_languageButton, detected ? Syntax::name(*detected) : QString(), automatic ? nullptr : &current,
+                         [this, path](bool automatic, const QString &language) {
+                             if (automatic) m_languageOverrides.remove(path);
+                             else m_languageOverrides.insert(path, language);
+                             m_list->viewport()->update();
+                             reloadPreview();
+                         });
+}
+
+void MainWindow::reloadPreview()
+{
+    m_preview->showMessage(QString());
+    updatePreview();
 }
 
 void MainWindow::showSlowSyntaxNotice(qint64 fileSize, qint64 milliseconds)
@@ -977,13 +1022,8 @@ void MainWindow::showSettings()
     });
     dialog.exec();
     m_preview->setFontSize(AppSettings::previewFontSize());
-    m_delegate->setSyntaxHighlighting(AppSettings::syntaxHighlighting());
     m_list->viewport()->update();
-    if (syntax != AppSettings::syntaxHighlighting() || syntaxLimit != AppSettings::syntaxLimitMB()) {
-        // Show the current file again under the new settings.
-        m_preview->showMessage(QString());
-        updatePreview();
-    }
+    if (syntax != AppSettings::syntaxHighlighting() || syntaxLimit != AppSettings::syntaxLimitMB()) reloadPreview();
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)

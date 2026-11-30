@@ -98,6 +98,8 @@ namespace Syntax {
 const SyntaxLanguage *forPath(const QString &path);
 const SyntaxLanguage *named(const QString &name);
 QString name(const SyntaxLanguage &language);
+/// File name extensions the language is chosen for, lower case, without the dot.
+QStringList extensions(const SyntaxLanguage &language);
 QStringList names();
 
 /// Colors one line that starts in `state` (0 at the top of a file) and returns the state the next line
