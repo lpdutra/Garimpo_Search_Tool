@@ -1,12 +1,14 @@
 # Garimpo
 
+[![Build](https://github.com/lpdutra/Garimpo_Search_Tool/actions/workflows/build.yml/badge.svg)](https://github.com/lpdutra/Garimpo_Search_Tool/actions/workflows/build.yml)
+
 A fast, light file search and replace tool for macOS and Linux. Search folders by text, regular
 expression or boolean expression, browse every match with a live preview, and replace safely with
 automatic backups. Think of it as a graphical grep, or the find-in-files of an editor without
 opening the project in one.
 
 ```sh
-brew install --cask lpdutra/tap/garimpo   # macOS 26+ on Apple Silicon; see Install for the rest
+brew install --cask lpdutra/tap/garimpo   # macOS 26+ on Apple Silicon; see Install for Linux and others
 ```
 
 ![Garimpo searching a project with a regular expression, with the matching lines and the preview colored by syntax](docs/screenshot.png)
@@ -67,8 +69,17 @@ brew install garimpo
 brew install poppler            # optional, for PDF search
 ```
 
-The ready-made app is also attached to each
-[release](https://github.com/lpdutra/Garimpo_Search_Tool/releases) as a zip. It is not notarized,
+On Linux, the simplest way is the AppImage attached to each
+[release](https://github.com/lpdutra/Garimpo_Search_Tool/releases): a single file with Qt inside
+that runs without installing anything. The x86_64 one runs on Ubuntu 22.04, Debian 12, Fedora 36
+or newer; the aarch64 one on Ubuntu 24.04, Debian 13, Fedora 40 or newer.
+
+```sh
+chmod +x Garimpo-*-linux-x86_64.AppImage
+./Garimpo-*-linux-x86_64.AppImage
+```
+
+The ready-made Mac app is also attached to each release as a zip. It is not notarized,
 so after unzipping it by hand, run `xattr -dr com.apple.quarantine Garimpo.app` (or choose
 **Open Anyway** in System Settings › Privacy & Security) before the first launch. The cask does
 this for you.
@@ -142,6 +153,6 @@ scripts      build script
 
 ## License
 
-Garimpo is released under the [MIT License](LICENSE). The ready-made app bundles the Qt libraries,
-which are available under the [GNU LGPL v3](https://www.qt.io/licensing/open-source-lgpl-obligations)
+Garimpo is released under the [MIT License](LICENSE). The ready-made Mac app and the AppImages bundle the Qt
+libraries, which are available under the [GNU LGPL v3](https://www.qt.io/licensing/open-source-lgpl-obligations)
 and are linked dynamically.
