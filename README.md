@@ -63,13 +63,16 @@ brew tap lpdutra/tap
 # macOS 26+ on Apple Silicon: ready-made app (Garimpo.app plus the garimpo command)
 brew install --cask garimpo
 
-# Any other Mac, or Linux: build from source against Homebrew's Qt
+# Linux, or macOS 15+ on Apple Silicon: prebuilt package that uses Homebrew's Qt
+# (compiled from source on other systems, e.g. Intel Macs)
 brew install garimpo
 
 brew install poppler            # optional, for PDF search
 ```
 
-On Linux, the simplest way is the AppImage attached to each
+If Homebrew refuses to load the formula from an untrusted tap, run `brew trust lpdutra/tap` first.
+
+On Linux without Homebrew, the simplest way is the AppImage attached to each
 [release](https://github.com/lpdutra/Garimpo_Search_Tool/releases): a single file with Qt inside
 that runs without installing anything. The x86_64 one runs on Ubuntu 22.04, Debian 12, Fedora 36
 or newer; the aarch64 one on Ubuntu 24.04, Debian 13, Fedora 40 or newer.
