@@ -153,6 +153,6 @@ scripts      build script
 
 ## License
 
-Garimpo is released under the [MIT License](LICENSE). The ready-made Mac app and the AppImages bundle the Qt
-libraries, which are available under the [GNU LGPL v3](https://www.qt.io/licensing/open-source-lgpl-obligations)
-and are linked dynamically.
+Garimpo is released under the [MIT License](LICENSE). The ready-made Mac app and the AppImages
+bundle the Qt libraries, which are available under the
+[GNU LGPL v3](https://www.qt.io/licensing/open-source-lgpl-obligations) and are linked dynamically.
