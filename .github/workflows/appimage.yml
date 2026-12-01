@@ -57,9 +57,12 @@ jobs:
         run: |
           VERSION="$(sed -n 's/^project(Garimpo VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          base=https://github.com/linuxdeploy
-          curl -fsSLo linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-${{ matrix.arch }}.AppImage"
-          curl -fsSLo linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${{ matrix.arch }}.AppImage"
+          fetch() { curl -fsSL --retry 5 --retry-all-errors -o "$1" "$2"; }
+          fetch linuxdeploy "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${{ matrix.arch }}.AppImage"
+          fetch linuxdeploy-plugin-qt "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${{ matrix.arch }}.AppImage"
+          # Fetched here, with retries, instead of by appimagetool, which gives up on the first error.
+          fetch runtime "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-${{ matrix.arch }}"
+          export LDAI_RUNTIME_FILE="$PWD/runtime"
           chmod +x linuxdeploy linuxdeploy-plugin-qt
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
           export LDAI_OUTPUT="Garimpo-$VERSION-linux-${{ matrix.arch }}.AppImage"
