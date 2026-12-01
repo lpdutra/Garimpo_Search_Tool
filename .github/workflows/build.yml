@@ -1,0 +1,56 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev libgl-dev zlib1g-dev poppler-utils
+
+      - name: Build and test
+        run: scripts/build.sh
+
+      - name: Install into a staging folder
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build.noindex --prefix /usr
+          find stage -type f | sort
+
+      - name: Search with the command-line tool
+        run: |
+          mkdir -p sample
+          printf 'first line\nhello garimpo\n' > sample/notes.txt
+          stage/usr/bin/garimpo search sample -p garimpo | tee result.txt
+          grep -q 'notes.txt:2:7: hello garimpo' result.txt
+
+      - name: Start the app without a display
+        run: |
+          set +e
+          QT_QPA_PLATFORM=offscreen GARIMPO_HOME="$RUNNER_TEMP/garimpo" timeout 5 stage/usr/bin/garimpo-gui
+          status=$?
+          # 124 means it was still running when the timeout stopped it.
+          [ "$status" -eq 124 ] || { echo "garimpo-gui exited with status $status"; exit 1; }
+
+      - name: Build the command-line tool alone
+        run: |
+          cmake -S . -B build-cli -G Ninja -DCMAKE_BUILD_TYPE=Release -DGARIMPO_BUILD_APP=OFF
+          cmake --build build-cli --parallel
