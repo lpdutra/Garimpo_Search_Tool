@@ -1,0 +1,92 @@
+name: AppImage
+
+# Builds the Linux AppImages. A published release gets them attached; a manual run keeps them as
+# downloadable artifacts of the run.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    name: AppImage (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            qt_arch: linux_gcc_64
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            qt_arch: linux_gcc_arm64
+    # The oldest supported Ubuntu keeps the glibc requirement low, so the AppImage runs on more systems.
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install build tools and X11 libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build zlib1g-dev libgl1-mesa-dev libfontconfig1 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 file xvfb
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+      - name: Package
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          VERSION="$(sed -n 's/^project(Garimpo VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          base=https://github.com/linuxdeploy
+          curl -fsSLo linuxdeploy "$base/linuxdeploy/releases/download/continuous/linuxdeploy-${{ matrix.arch }}.AppImage"
+          curl -fsSLo linuxdeploy-plugin-qt "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${{ matrix.arch }}.AppImage"
+          chmod +x linuxdeploy linuxdeploy-plugin-qt
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export LDAI_OUTPUT="Garimpo-$VERSION-linux-${{ matrix.arch }}.AppImage"
+          ./linuxdeploy --appdir AppDir --plugin qt --output appimage \
+            --executable AppDir/usr/bin/garimpo-gui --executable AppDir/usr/bin/garimpo \
+            --desktop-file AppDir/usr/share/applications/garimpo.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/512x512/apps/garimpo.png
+          ls -la "$LDAI_OUTPUT"
+          echo "APPIMAGE=$LDAI_OUTPUT" >> "$GITHUB_ENV"
+
+      - name: Start the AppImage on a virtual display
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          set +e
+          GARIMPO_HOME="$RUNNER_TEMP/garimpo" xvfb-run -a timeout 8 "./$APPIMAGE"
+          status=$?
+          # 124 means it was still running when the timeout stopped it.
+          [ "$status" -eq 124 ] || { echo "The AppImage exited with status $status"; exit 1; }
+
+      - name: Keep as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APPIMAGE }}
+          path: ${{ env.APPIMAGE }}
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "$APPIMAGE" --clobber
