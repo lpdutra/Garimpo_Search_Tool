@@ -20,10 +20,11 @@ jobs:
           - arch: x86_64
             runner: ubuntu-22.04
             qt_arch: linux_gcc_64
+          # Qt's prebuilt ARM libraries need glibc 2.38, which Ubuntu 22.04 does not have.
           - arch: aarch64
-            runner: ubuntu-22.04-arm
+            runner: ubuntu-24.04-arm
             qt_arch: linux_gcc_arm64
-    # The oldest supported Ubuntu keeps the glibc requirement low, so the AppImage runs on more systems.
+    # The oldest Ubuntu that works keeps the glibc requirement low, so the AppImage runs on more systems.
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
@@ -80,7 +81,7 @@ jobs:
           [ "$status" -eq 124 ] || { echo "The AppImage exited with status $status"; exit 1; }
 
       - name: Keep as a run artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: ${{ env.APPIMAGE }}
           path: ${{ env.APPIMAGE }}
