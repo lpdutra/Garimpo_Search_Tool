@@ -2,7 +2,14 @@
 
 A fast, light file search and replace tool for macOS and Linux. Search folders by text, regular
 expression or boolean expression, browse every match with a live preview, and replace safely with
-automatic backups.
+automatic backups. Think of it as a graphical grep, or the find-in-files of an editor without
+opening the project in one.
+
+```sh
+brew install --cask lpdutra/tap/garimpo   # macOS 26+ on Apple Silicon; see Install for the rest
+```
+
+![Garimpo searching a project with a regular expression, with the matching lines and the preview colored by syntax](docs/screenshot.png)
 
 Garimpo is written in C++ with Qt Widgets and is built to stay small: the result list only paints
 the rows on screen, matches are stored compactly, and a fixed pool of worker threads reads at most
@@ -132,3 +139,9 @@ tests        core test suite (Qt Test)
 resources    macOS bundle files, icon and Linux desktop entry
 scripts      build script
 ```
+
+## License
+
+Garimpo is released under the [MIT License](LICENSE). The ready-made app bundles the Qt libraries,
+which are available under the [GNU LGPL v3](https://www.qt.io/licensing/open-source-lgpl-obligations)
+and are linked dynamically.
