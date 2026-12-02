@@ -33,6 +33,7 @@ QLabel *note(const QString &text)
 {
     auto *label = new QLabel(text);
     label->setWordWrap(true);
+    label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     label->setForegroundRole(QPalette::PlaceholderText);
     return label;
 }
@@ -43,7 +44,6 @@ SettingsDialog::SettingsDialog(History *history, ShortcutMap *shortcuts, QWidget
     : QDialog(parent), m_history(history), m_shortcuts(shortcuts)
 {
     setWindowTitle(QStringLiteral("Settings"));
-    resize(640, 480);
     auto *tabs = new QTabWidget;
     tabs->addTab(generalPage(), QStringLiteral("General"));
     tabs->addTab(shortcutsPage(), QStringLiteral("Shortcuts"));
@@ -54,12 +54,18 @@ SettingsDialog::SettingsDialog(History *history, ShortcutMap *shortcuts, QWidget
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(tabs);
     layout->addWidget(close, 0, Qt::AlignRight);
+    // Opens tall enough to show the wrapped notes in full.
+    constexpr int kWidth = 720;
+    const int height = layout->hasHeightForWidth() ? layout->totalHeightForWidth(kWidth) : sizeHint().height();
+    resize(kWidth, qMax(480, height));
 }
 
 QWidget *SettingsDialog::generalPage()
 {
     auto *page = new QWidget;
     auto *form = new QFormLayout(page);
+    // The editor command and the notes take the whole width; number boxes keep their size.
+    form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
 
     auto *editor = new QLineEdit(AppSettings::editorCommand());
     editor->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
