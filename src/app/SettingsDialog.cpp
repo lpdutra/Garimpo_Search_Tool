@@ -38,6 +38,39 @@ QLabel *note(const QString &text)
     return label;
 }
 
+/// Stacks a field with what belongs to it (buttons, a note) close below it, so they read as one setting.
+QWidget *stacked(const QList<QWidget *> &parts)
+{
+    auto *box = new QWidget;
+    auto *layout = new QVBoxLayout(box);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(4);
+    for (QWidget *part : parts) {
+        const bool grows = part->sizePolicy().horizontalPolicy() & QSizePolicy::ExpandFlag;
+        layout->addWidget(part, 0, grows ? Qt::Alignment() : Qt::AlignLeft);
+    }
+    box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    return box;
+}
+
+QWidget *wrapped(QLayout *layout)
+{
+    auto *widget = new QWidget;
+    layout->setContentsMargins(0, 0, 0, 0);
+    widget->setLayout(layout);
+    return widget;
+}
+
+/// Adds a row of stacked parts with the label centered on the first part alone:
+/// QFormLayout would center it on the whole stack.
+void addStackedRow(QFormLayout *form, const QString &label, const QList<QWidget *> &parts)
+{
+    auto *title = new QLabel(label);
+    title->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    title->setFixedHeight(parts.first()->sizeHint().height());
+    form->addRow(title, stacked(parts));
+}
+
 } // namespace
 
 SettingsDialog::SettingsDialog(History *history, ShortcutMap *shortcuts, QWidget *parent)
@@ -71,9 +104,9 @@ QWidget *SettingsDialog::generalPage()
     editor->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     editor->setPlaceholderText(QStringLiteral("Empty opens files with their default app"));
     connect(editor, &QLineEdit::textChanged, this, [](const QString &text) { AppSettings::setEditorCommand(text); });
-    form->addRow(QStringLiteral("Editor command"), editor);
-    form->addRow(QString(), note(QStringLiteral("Runs in your login shell; {file}, {line} and {column} are replaced. "
-                                                "Examples: code -g {file}:{line}:{column} · subl {file}:{line} · gedit +{line} {file}")));
+    addStackedRow(form, QStringLiteral("Editor command"),
+                  {editor, note(QStringLiteral("Runs in your login shell; {file}, {line} and {column} are replaced. "
+                                               "Examples: code -g {file}:{line}:{column} · subl {file}:{line} · gedit +{line} {file}"))});
 
     auto *newTab = new QCheckBox(QStringLiteral("Open each search in a new tab"));
     newTab->setChecked(AppSettings::openInNewTab());
@@ -98,11 +131,11 @@ QWidget *SettingsDialog::generalPage()
     });
     connect(syntaxLimit, &QSpinBox::valueChanged, this, [](int value) { AppSettings::setSyntaxLimitMB(value); });
     form->addRow(QString(), syntax);
-    form->addRow(QStringLiteral("Highlight automatically up to"), syntaxLimit);
-    form->addRow(QString(), note(QStringLiteral("Bigger files show a Highlight Syntax button in the preview. "
-                                                "The default is %1 MB; Garimpo tells you when a higher limit "
-                                                "makes the preview slow.")
-                                     .arg(AppSettings::kDefaultSyntaxLimitMB)));
+    addStackedRow(form, QStringLiteral("Highlight automatically up to"),
+                  {syntaxLimit, note(QStringLiteral("Bigger files show a Highlight Syntax button in the preview. "
+                                                    "The default is %1 MB; Garimpo tells you when a higher limit "
+                                                    "makes the preview slow.")
+                                         .arg(AppSettings::kDefaultSyntaxLimitMB))});
 
     auto *historySize = new QSpinBox;
     historySize->setRange(5, 200);
@@ -139,8 +172,8 @@ QWidget *SettingsDialog::generalPage()
     for (QSpinBox *box : {maxSize, maxLines, maxTotal}) connect(box, &QSpinBox::valueChanged, this, saveLimits);
     form->addRow(QStringLiteral("Skip text files over"), maxSize);
     form->addRow(QStringLiteral("Lines per file"), maxLines);
-    form->addRow(QStringLiteral("Matches per search"), maxTotal);
-    form->addRow(QString(), note(QStringLiteral("Limits keep memory low on huge folders; the status bar tells when one is reached.")));
+    addStackedRow(form, QStringLiteral("Matches per search"),
+                  {maxTotal, note(QStringLiteral("Limits keep memory low on huge folders; the status bar tells when one is reached."))});
     return page;
 }
 
@@ -362,6 +395,7 @@ QWidget *SettingsDialog::storagePage()
 {
     auto *page = new QWidget;
     auto *form = new QFormLayout(page);
+    form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
 
     auto *cacheSize = new QLabel;
     auto *backups = new QLabel;
@@ -408,11 +442,10 @@ QWidget *SettingsDialog::storagePage()
     backupButtons->addWidget(deleteBackups);
     backupButtons->addStretch();
 
-    form->addRow(QStringLiteral("Document text cache"), cacheSize);
-    form->addRow(QString(), cacheButtons);
-    form->addRow(QString(), note(QStringLiteral("Text extracted from PDF and office documents is cached so later searches are fast.")));
-    form->addRow(QStringLiteral("Replace backups"), backups);
-    form->addRow(QString(), backupButtons);
+    addStackedRow(form, QStringLiteral("Document text cache"),
+                  {cacheSize, wrapped(cacheButtons),
+                   note(QStringLiteral("Text extracted from PDF and office documents is cached so later searches are fast."))});
+    addStackedRow(form, QStringLiteral("Replace backups"), {backups, wrapped(backupButtons)});
     const QString pdf = DocumentExtractor::pdfToTextPath();
     form->addRow(QStringLiteral("PDF support"),
                  new QLabel(pdf.isEmpty() ? QStringLiteral("pdftotext not found — install poppler to search PDF files") : pdf));
