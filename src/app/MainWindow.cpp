@@ -103,6 +103,7 @@ MainWindow::MainWindow()
     statusBar()->addWidget(m_status, 1);
 
     buildMenus();
+    updateWelcome();
     resize(1280, 820);
     restoreGeometry(AppSettings::windowGeometry());
     m_splitter->restoreState(AppSettings::splitterState());
@@ -120,18 +121,38 @@ MainWindow::~MainWindow()
 
 QWidget *MainWindow::buildWelcome()
 {
-    auto *label = new QLabel(QStringLiteral(
+    m_welcome = new QLabel;
+    m_welcome->setAlignment(Qt::AlignCenter);
+    m_welcome->setForegroundRole(QPalette::PlaceholderText);
+    m_welcome->setTextFormat(Qt::RichText);
+    return m_welcome;
+}
+
+/// Shows the shortcuts as they are set now, so the tips follow changes made in Settings.
+void MainWindow::updateWelcome()
+{
+    auto keys = [this](const char *first, const char *second) {
+        QStringList list;
+        for (const char *id : {first, second}) {
+            const QString text = ShortcutMap::text(m_shortcuts.keys(QString::fromLatin1(id)));
+            if (!text.isEmpty()) list.append(text.toHtmlEscaped());
+        }
+        return list.join(QStringLiteral(" / "));
+    };
+    QStringList moves;
+    const QString matches = keys("search.nextMatch", "search.previousMatch");
+    const QString files = keys("search.nextFile", "search.previousFile");
+    if (!matches.isEmpty()) moves.append(matches + QStringLiteral(" move between matches"));
+    if (!files.isEmpty()) moves.append(files + QStringLiteral(" between files"));
+    moves.append(QStringLiteral("Return opens the editor."));
+    m_welcome->setText(QStringLiteral(
         "<div style='text-align:center'><h1 style='color:%1'>Garimpo</h1>"
         "<p>Pick or drop a folder, type what to find and press Return.</p>"
         "<p>Leave Find empty to list every file matching the masks.</p>"
         "<p>Expression mode: <code>invoice AND (paid OR \"due date\") NOT draft</code>, <code>/regex/</code> terms allowed.</p>"
-        "<p>F3 / Shift+F3 move between matches, Ctrl+Down / Ctrl+Up between files, Return opens the editor.</p>"
+        "<p>%2</p>"
         "<p>Folders, patterns and masks you use are remembered in each field's list.</p></div>")
-                                 .arg(Theme::accent(palette()).name()));
-    label->setAlignment(Qt::AlignCenter);
-    label->setForegroundRole(QPalette::PlaceholderText);
-    label->setTextFormat(Qt::RichText);
-    return label;
+                           .arg(Theme::accent(palette()).name(), moves.join(QStringLiteral(", "))));
 }
 
 QWidget *MainWindow::buildResultsArea()
@@ -1021,6 +1042,7 @@ void MainWindow::showSettings()
         m_form->refreshHistory();
     });
     dialog.exec();
+    updateWelcome();
     m_preview->setFontSize(AppSettings::previewFontSize());
     m_list->viewport()->update();
     if (syntax != AppSettings::syntaxHighlighting() || syntaxLimit != AppSettings::syntaxLimitMB()) reloadPreview();

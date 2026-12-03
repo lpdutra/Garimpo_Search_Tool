@@ -41,6 +41,7 @@ private:
     void buildMenus();
     QWidget *buildResultsArea();
     QWidget *buildWelcome();
+    void updateWelcome();
 
     // Searching
     void search();
@@ -116,6 +117,7 @@ private:
     /// Kept until the app quits.
     QHash<QString, QString> m_languageOverrides;
     QLabel *m_status;
+    QLabel *m_welcome;
     quint64 m_previewGeneration = 0;
 
     QAction *m_openInEditor = nullptr;
